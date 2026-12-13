@@ -1,0 +1,53 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # Runs `npm run build` (tsc + vite) via beforeBuildCommand, compiles the
+      # Rust side, and bundles the NSIS installer (targets: ["nsis"]).
+      - name: Build Tauri app
+        run: npx tauri build
+
+      - name: List build outputs
+        shell: pwsh
+        run: |
+          Get-ChildItem src-tauri/target/release/bench.exe
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe
+
+      - name: Upload bench-windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-windows
+          path: |
+            src-tauri/target/release/bench.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
