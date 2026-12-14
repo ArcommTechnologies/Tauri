@@ -313,3 +313,26 @@ button:disabled { cursor: default; }
   .spin { animation-duration: 2.4s !important; }
   .bar-fill.indet { animation: none; width: 100%; opacity: 0.5; }
 }
+
+/* Reply status, reasoning and context size */
+.note { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); }
+.msg .actions { margin-top: 10px; }
+.msg.bot.cont { margin-top: -10px; }
+.think { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.think summary { cursor: pointer; width: fit-content; }
+.think pre {
+  margin: 8px 0 0; padding: 10px 12px; max-height: 240px; overflow: auto;
+  border-radius: 8px; background: var(--raise); font: 12.5px/1.55 var(--mono);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ctxbar {
+  display: flex; align-items: center; gap: 14px; min-height: 22px;
+  width: min(100% - 48px, 720px); margin: 8px auto 0; padding: 0 8px;
+  font-size: 12px; color: var(--ink-3);
+}
+.ctxwarn { color: var(--ink-2); text-wrap: pretty; }
+.ctxsel { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.ctxsel select {
+  padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: transparent; font: inherit; color: var(--ink-2);
+}
