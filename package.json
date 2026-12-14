@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "icons": "node scripts/make-icon.mjs && tauri icon assets/brand/bench-icon.svg"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.0",

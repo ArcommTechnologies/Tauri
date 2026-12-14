@@ -38,7 +38,10 @@ export function Sidebar({ convs, activeId, ollama, onSelect, onNew, onDelete }: 
   return (
     <aside className="side" aria-label="Conversations">
       <div className="side-inner">
-        <div className="brand">Bench</div>
+        <div className="brand">
+          <img className="brand-mark" src="/bench-logo.svg" alt="" width={24} height={24} />
+          <span>Bench</span>
+        </div>
         <button type="button" className="new" onClick={onNew}>
           <IconPlus /> New chat
         </button>

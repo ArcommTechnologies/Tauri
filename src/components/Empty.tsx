@@ -21,6 +21,7 @@ export function Empty({ ollama, current, loaded, modelCount, onOpenPicker }: Pro
   if (ollama.phase === "checking" || ollama.phase === "starting") {
     return (
       <section className="empty">
+        <img className="empty-mark" src="/bench-logo.svg" alt="" width={48} height={48} />
         <h1 className="mono display">{ollama.phase === "starting" ? "Starting Ollama" : "Looking for Ollama"}</h1>
         <p className="lede"><Spinner /> This usually takes a few seconds.</p>
       </section>
@@ -30,6 +31,7 @@ export function Empty({ ollama, current, loaded, modelCount, onOpenPicker }: Pro
   if (ollama.phase === "missing") {
     return (
       <section className="empty">
+        <img className="empty-mark" src="/bench-logo.svg" alt="" width={48} height={48} />
         <h1 className="display">Ollama isn't installed</h1>
         <p className="lede">
           Bench runs your models through Ollama. Install it, then come back and press Check again.
