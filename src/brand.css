@@ -1,0 +1,4 @@
+/* Arcomm Bench logo placement. The mark is /bench-logo.svg (transparent background, original artwork). */
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand-mark { flex: none; display: block; }
+.empty-mark { display: block; margin: 0 0 18px; }
