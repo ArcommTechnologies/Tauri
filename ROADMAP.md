@@ -41,12 +41,32 @@ CHANGELOG.md and say so to the user). Current position: see NEXT_SESSION.md.
 - [ ] Tested with several different Ollama models (e.g. Gemma, Qwen, DeepSeek)
 - [ ] Existing chat functionality still works (run mock/e2e.py)
 
-## Phase 2 - Development tools and project workspace
-- [ ] 2.1 Project workspace: open folder, browse tree, inspect files, choose files to share, show model access, session change tracking, activity log, per-project instructions available to models
-- [ ] 2.2 Terminal access: run approved commands, models read output; confirmation for destructive commands, dependency installs, anything outside the project directory
-- [ ] 2.3 Verification loop: change, run tests, read failures, fix, re-run, report honestly
-- [ ] 2.4 Git for non-experts: init, commit, diff, branch, switch, revert, restore; plain-language explanations; never discard uncommitted work without permission
-- [ ] 2.5 Completion: open/understand projects, run approved commands, build and test, fix build failures, reliable Git, recover previous versions, permissions consistent with Phase 1
+## Phase 2 - Project workspace, persistent knowledge, dev tools, GitHub, branding (owner-revised 2026-12-14)
+Replaces the earlier Phase 2 list (its items are absorbed below). Phase 1.2-1.4 (file tools, permissions, diffs/backups)
+were not built; 2.1 and 2.2 implement them as part of the workspace, so Phase 1.2-1.5 are folded into Phase 2.
+Work on branch `phase-2-workspace`, stacked on `phase-1-1-generation-reliability` (PR #1, unmerged). Do not merge PRs.
+### 2.1 Project foundation
+- [ ] Projects: create/open, pick a local folder, switch, file tree, authorised directories only (permission-based, enforced in Rust)
+- [ ] Authorised read / edit / create of files with diff preview, accept/reject, automatic backup, undo
+- [ ] Per-project instructions and knowledge as editable Markdown in the project folder (`.bench/instructions.md`, `.bench/knowledge/*.md`), injected into new conversations
+- [ ] AI-proposed knowledge updates need user approval; established instructions/decisions never rewritten silently
+### 2.2 Development environment
+- [ ] Terminal: AI runs approved commands, command shown first, confirmation for destructive/consequential ones, output tied to project
+- [ ] Build/test/dependency workflows; verification loop (change, run tests, read failures, fix)
+- [ ] Local Git: status, branches, commit, diff, history, pull/push with approval
+### 2.3 Native GitHub integration (needs OAuth app registration by the owner; see below)
+- [ ] Device-flow sign-in (no client secret in the app), token in the OS credential store, disconnect/revoke in Settings
+- [ ] Repos, contents, branches, clone, commits, push/pull, issues, pull requests; consequential actions need approval
+### 2.4 Branding and integration
+- [~] Branding: logo in sidebar, startup/empty screens and favicon is done (browser-verified). The app/exe/installer icon is NOT replaced yet: it needs the manual step below. Nothing verified on Windows
+- [ ] Cross-feature integration testing
+### External setup needed from the owner
+- GitHub: register an OAuth App (Settings > Developer settings), enable Device Flow, and give Bench the **client ID** (public, not a secret). Without it GitHub sign-in cannot work.
+- Branding, app icon (the GitHub tool used here can neither push binaries nor edit files under `.github/workflows`). Do ONE of:
+  - (a) locally run `npm run icons`, then commit the regenerated `src-tauri/icons/*` (this also retires the old yellow ring from the repo); or
+  - (b) add this step to `.github/workflows/build.yml` after "Install Node dependencies":
+    `- name: Generate app icons` / `run: npm run icons`
+- Also commit the original `arcommbenchlogo.svg/.jpeg/.ico` to `assets/brand/` (not done here; originals were left untouched).
 
 ## Phase 3 - Web research and external knowledge
 - [ ] 3.1 Web search + page reading by the model through Bench (real results and page content)

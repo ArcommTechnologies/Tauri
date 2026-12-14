@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (Phase 2.4 branding, started)
+### Changed
+- ROADMAP.md: Phase 2 replaced by the owner's revised Phase 2 (workspace, persistent knowledge, dev tools, GitHub, branding). Phase 1.2-1.4 are folded into 2.1/2.2. Owner-requested; recorded here as the roadmap requires.
+### Added
+- `public/bench-logo.svg`: the supplied Arcomm Bench SVG with only its full-canvas white background rectangle removed and the viewBox set square around the artwork (paths untouched, nothing cropped or stretched).
+- Logo in the sidebar header, on the "Starting Ollama / Looking for Ollama" and "Ollama isn't installed" screens, and as the favicon (`src/brand.css`).
+- `npm run icons` (`scripts/make-icon.mjs`): derives `assets/brand/bench-icon.svg` (git-ignored) from the logo with 6% padding and runs `tauri icon` to write the multi-size `.ico`, `.icns` and PNGs into `src-tauri/icons`.
+### Findings about the supplied files
+- `arcommbenchlogo.ico` contains a single 32x32 image: too small for Windows (taskbar, installer and Explorer need up to 256x256), so it is not used. `arcommbenchlogo.jpeg` is 2048x2048 with no transparency. The SVG is a VTracer trace with a solid #FEFEFE background rectangle.
+- The logo is dark navy (#0F244E) with a coral dot, so it will be low-contrast on a dark theme (Bench is light-only today).
+### Verified / not verified
+- Verified (Linux, browser build + mock): typecheck, build, 38/38 UI checks, sidebar logo renders. `npm run icons` generated an .ico with 16/24/32/48/64/256 and transparent PNGs (checked in /tmp, not committed).
+- NOT done: the app/exe/installer icon in the repository is still the OLD yellow ring. Regenerated icons are binary files and the CI step edits `.github/workflows/build.yml`; the GitHub tool used here can push neither (workflow edits return 404). See ROADMAP "External setup".
+- NOT verified: anything on Windows (build, installer, taskbar/exe icon), `npm run icons` on the CI runner.
+
 ## 0.1.2 (Phase 1.1, generation reliability)
 ### Fixed
 - A reply whose stream ended without Ollama's final `done` chunk was saved as a normal, finished message. It is now marked interrupted.
