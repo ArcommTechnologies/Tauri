@@ -120,19 +120,29 @@ async function* ndjson(r: Response): AsyncGenerator<any> {
 export interface ChatChunk {
   message?: { content?: string; thinking?: string };
   done?: boolean;
+  done_reason?: string;
+  prompt_eval_count?: number;
   eval_count?: number;
   eval_duration?: number;
+}
+
+export interface GenOptions {
+  /** Context window in tokens. Ollama silently drops the oldest messages beyond it. */
+  num_ctx?: number;
+  /** Max tokens to generate. -1 = no limit other than the context window. */
+  num_predict?: number;
 }
 
 export async function* chatStream(
   model: string,
   messages: { role: string; content: string }[],
   signal: AbortSignal,
+  options?: GenOptions,
 ): AsyncGenerator<ChatChunk> {
   const r = await http(`${BASE}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, stream: true }),
+    body: JSON.stringify({ model, messages, stream: true, ...(options ? { options } : {}) }),
     signal,
   });
   if (!r.ok) throw new Error(await errorText(r));
