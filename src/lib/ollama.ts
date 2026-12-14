@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { ModelInfo } from "./types";
 
@@ -9,10 +10,40 @@ export const BASE = "http://127.0.0.1:11434";
 
 // Inside Tauri the request is made from Rust, which avoids browser CORS rules
 // and lets the capability file restrict the app to the local Ollama port only.
-const http: typeof fetch = (input, init) =>
-  isTauri
-    ? (tauriFetch as unknown as typeof fetch)(input, init)
-    : fetch(input, init);
+//
+// The plugin stamps every request with the webview's origin (http://tauri.localhost
+// on Windows), and Ollama answers that with 403 Forbidden. An empty Origin header is
+// the plugin's documented way to omit it (needs its `unsafe-headers` feature, see
+// Cargo.toml). Without this, every call to Ollama fails even though it is running.
+const http: typeof fetch = (input, init) => {
+  if (!isTauri) return fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set("Origin", "");
+  return (tauriFetch as unknown as typeof fetch)(input, { ...init, headers });
+};
+
+export interface Probe {
+  version?: string;
+  /** Why Ollama could not be reached, in words a person can act on. */
+  reason?: string;
+}
+
+/**
+ * Asks Ollama for its version. In the packaged app this runs in Rust over a plain
+ * socket, so recognising an already-running Ollama never depends on the webview.
+ */
+export async function probe(timeoutMs = 1500): Promise<Probe> {
+  if (isTauri) {
+    try {
+      const h = await invoke<{ version?: string | null; error?: string | null }>("ollama_health");
+      return h.version ? { version: h.version } : { reason: h.error ?? "no answer" };
+    } catch (e) {
+      return { reason: String(e) };
+    }
+  }
+  const v = await getVersion(timeoutMs);
+  return v ? { version: v } : { reason: "no answer" };
+}
 
 export async function getVersion(timeoutMs = 1500): Promise<string | null> {
   try {
