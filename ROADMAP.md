@@ -13,14 +13,14 @@ CHANGELOG.md and say so to the user). Current position: see NEXT_SESSION.md.
 - [x] Fix: Ollama rejecting the webview Origin (403) so a running Ollama looked unreachable (v0.1.1)
 
 ## Phase 1 - Reliability and essential file operations (NEXT, highest priority)
-### 1.1 Generation reliability
-- [ ] Read `done` and `done_reason` from the final stream chunk; keep them on the message
-- [ ] Distinguish: finished normally (`stop`) / hit output limit (`length`) / error / stream ended with no `done` / stopped by user
-- [ ] Never show an incomplete reply as a normal completion (visible state + "Continue" action)
-- [ ] `num_predict` and `num_ctx` handling; surface the effective context size; warn before history exceeds it
-- [ ] Per-model generation settings (Gemma, Qwen, DeepSeek, others), with sane defaults
-- [ ] Conversation history formatting audit (roles, thinking fields, errored/partial messages)
-- [ ] Persist partial replies if the app is closed mid-stream
+### 1.1 Generation reliability (code done in 0.1.2; NOT yet verified with real Ollama models, so the section stays open)
+- [x] Read `done` and `done_reason` from the final stream chunk; keep them on the message (`doneReason`) - mock-tested
+- [x] Distinguish: finished normally / hit output limit (`length`) / error / stream ended with no `done` (`interrupted`) / stopped by user - mock-tested
+- [x] Never show an incomplete reply as a normal completion: visible notice + Continue (extends the same message) and Try again - mock-tested
+- [~] `num_predict` and `num_ctx`: `num_ctx` is sent on every request and selectable per model (4K-32K); `num_predict` is fixed at -1 (no cap). Context warning uses max(Ollama's reported tokens, a chars/3.5 estimate) at 85%. NOT done: reading the effective context size back from Ollama, and trimming history for the user instead of letting Ollama drop old messages
+- [~] Per-model generation settings: default context by model family (reasoning and coding models 16K, others 8K) plus a per-model override. These defaults are guesses and have not been checked against real Gemma/Qwen/DeepSeek; only context size is per-model so far
+- [~] History formatting audit: reasoning is never sent back; empty and failed replies are excluded; cut-off replies stay in history; Continue adds a hidden "continue" user turn. Not yet exercised with real models
+- [x] Persist partial replies if the app is closed mid-stream: draft written to state every 3 s, recovered as an interrupted reply on next start. Tested with a simulated draft in the browser build only; the Tauri file path on Windows is untested
 ### 1.2 File and folder access
 - [ ] Share individual files / whole folders with a conversation; mark files the model may inspect or modify
 - [ ] Filesystem tools exposed to models (read, list, search, create, edit multi-file) implemented in Rust, scoped to authorised paths only

@@ -18,6 +18,7 @@ const cors = {
   "Access-Control-Allow-Headers": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
 };
+let lastChat = null; // last /api/chat body, so tests can check what the app sent
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 http.createServer(async (req, res) => {
@@ -27,6 +28,7 @@ http.createServer(async (req, res) => {
 
   if (req.url === "/api/version") return send({ version: "0.9.0-mock" });
   if (req.url === "/api/tags") return send({ models });
+  if (req.url === "/__last") return send(lastChat);
   if (req.url === "/api/ps") return send({ models: [...loaded].map((name) => ({ name })) });
 
   if (req.url === "/api/chat") {
@@ -37,16 +39,32 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { ...cors, "Content-Type": "application/x-ndjson" });
     let closed = false; res.on("close", () => (closed = true));
     if (!loaded.has(body.model)) { await sleep(900); loaded.add(body.model); }
+    lastChat = body;
     const last = body.messages[body.messages.length - 1].content;
+    if (last.startsWith("Continue exactly where your previous reply stopped")) {
+      res.write(JSON.stringify({ message: { role: "assistant", content: " And that is the rest of it." }, done: false }) + "\n");
+      res.write(JSON.stringify({ done: true, done_reason: "stop", prompt_eval_count: 300, eval_count: 8, eval_duration: 2e8 }) + "\n");
+      return res.end();
+    }
     if (last.includes("FAIL")) { res.write(JSON.stringify({ error: "mock: something went wrong" }) + "\n"); return res.end(); }
-    for (const part of reply) {
+    if (last.includes("THINK")) {
+      for (const ch of ["Let me work ", "this out first."]) {
+        res.write(JSON.stringify({ message: { role: "assistant", content: "", thinking: ch }, done: false }) + "\n");
+        await sleep(40);
+      }
+    }
+    // LENGTH: stop at the output limit. CUT: drop the connection with no final chunk.
+    const parts = last.includes("LENGTH") || last.includes("CUT") ? reply.slice(0, 2) : reply;
+    for (const part of parts) {
       for (const ch of part.match(/.{1,6}/gs)) {
         if (closed) return;
         res.write(JSON.stringify({ message: { role: "assistant", content: ch }, done: false }) + "\n");
         await sleep(last.includes("SLOW") ? 120 : 12);
       }
     }
-    res.write(JSON.stringify({ done: true, eval_count: 140, eval_duration: 3.4e9 }) + "\n");
+    if (last.includes("CUT")) return res.destroy();
+    const reason = last.includes("LENGTH") ? "length" : "stop";
+    res.write(JSON.stringify({ done: true, done_reason: reason, prompt_eval_count: 120, eval_count: 140, eval_duration: 3.4e9 }) + "\n");
     return res.end();
   }
 

@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-import json, sys
+import json, sys, urllib.request
 
 URL = "http://localhost:4173"
 results = []
@@ -12,9 +12,11 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
+    # ERR_INCOMPLETE_CHUNKED_ENCODING is the browser reporting the CUT test's deliberately severed stream
+    pg.on("console", lambda m: m.type == "error" and "INCOMPLETE_CHUNKED" not in m.text and errs.append(m.text))
     pg.goto(URL)
     pg.wait_for_selector(".display.mono")
+    pg.wait_for_function("document.querySelector('.status')?.innerText.includes('Ollama 0.9.0-mock') && document.querySelector('.spec')?.innerText.includes('Q4_K_M')", timeout=5000)  # models load after first paint
     check("empty state shows model spec", "llama3.2:3b" in pg.inner_text(".display") and "Q4_K_M" in pg.inner_text(".spec"))
     check("status ready", "Ollama 0.9.0-mock" in pg.inner_text(".status"))
     pg.screenshot(path="shots/1-empty.png")
@@ -44,6 +46,7 @@ with sync_playwright() as p:
     # copy
     ctx.grant_permissions(["clipboard-read", "clipboard-write"])
     pg.click(".code .copy")
+    pg.wait_for_function("document.querySelector('.code .copy')?.textContent === 'Copied'", timeout=2000)  # the write is async
     check("copy button feedback", pg.inner_text(".code .copy") == "Copied")
     clip = pg.evaluate("navigator.clipboard.readText()")
     check("clipboard has code", "def fib" in clip)
@@ -66,6 +69,55 @@ with sync_playwright() as p:
     pg.wait_for_selector(".fail")
     check("error shown inline with retry", "something went wrong" in pg.inner_text(".fail") and pg.locator(".fail .btn").count() == 1)
     pg.screenshot(path="shots/4-error.png")
+
+    # ---- Phase 1.1: reply reliability ----
+    def send(text):
+        # replies from the mock can finish within a frame, so wait on the new user message, not on Stop
+        n = pg.locator(".msg.user").count()
+        pg.fill(".composer textarea", text); pg.keyboard.press("Enter")
+        pg.wait_for_function(f"document.querySelectorAll('.msg.user').length === {n + 1}")
+        pg.wait_for_selector(".send:not(.stop)", timeout=15000)
+    def last_bot(): return pg.locator(".msg.bot").last
+    sent = lambda: json.load(urllib.request.urlopen("http://127.0.0.1:11434/__last"))
+
+    check("generation options sent (num_ctx and num_predict)", sent().get("options") == {"num_ctx": 16384, "num_predict": -1}, sent().get("options"))
+    # (the model picked above is qwen2.5-coder, whose default context is 16K)
+
+    send("LENGTH please")
+    check("output limit shows a cut-off notice", "cut off" in last_bot().inner_text())
+    pg.screenshot(path="shots/4a-length.png")
+    check("cut-off reply offers Continue", last_bot().locator(".actions .btn", has_text="Continue").count() == 1)
+    pg.wait_for_timeout(300)
+    btn_box = last_bot().locator(".actions .btn", has_text="Continue").bounding_box(); area = pg.locator(".scroll").bounding_box()
+    check("Continue button is scrolled into view, not hidden under the composer", btn_box["y"] + btn_box["height"] <= area["y"] + area["height"], (btn_box, area))
+    n_bot = pg.locator(".msg.bot").count()
+    last_bot().locator(".actions .btn", has_text="Continue").click()
+    pg.wait_for_function("document.querySelector('.msg.bot:last-of-type')?.innerText.includes('rest of it')", timeout=15000)
+    pg.wait_for_selector(".send:not(.stop)", timeout=15000)
+    check("Continue extends the same message", pg.locator(".msg.bot").count() == n_bot and "rest of it" in last_bot().inner_text())
+    check("continued reply no longer shows the notice", pg.locator(".msg.bot").last.locator(".note").count() == 0)
+    check("Continue request ends with the continue prompt", sent()["messages"][-1]["content"].startswith("Continue exactly") and sent()["messages"][-2]["role"] == "assistant")
+
+    send("CUT please")
+    check("dropped connection is not shown as complete", "connection" in last_bot().inner_text().lower() and last_bot().locator(".actions .btn", has_text="Continue").count() == 1)
+    check("partial text of a dropped reply is kept", "```python" in last_bot().inner_text() or "quick" in last_bot().inner_text())
+
+    send("THINK please")
+    check("reasoning kept out of the answer, available on demand", pg.locator(".msg.bot").last.locator(".think").count() == 1 and "Let me work" not in pg.locator(".msg.bot").last.locator(".md").inner_text())
+    check("reasoning is not sent back to the model", "Let me work" not in json.dumps(sent()["messages"]))
+
+    pg.select_option(".ctxbar select", "4096")
+    send("hello again")
+    check("changed context size is sent", sent()["options"]["num_ctx"] == 4096)
+    pg.select_option(".ctxbar select", "16384")
+
+    # a draft left by a closed app is recovered as an interrupted reply
+    pg.evaluate("""() => { const s = JSON.parse(localStorage.getItem('bench-state'));
+        const c = s.conversations[0]; c.draft = {content: 'half a repl', model: 'qwen2.5-coder:7b', ts: Date.now()};
+        localStorage.setItem('bench-state', JSON.stringify(s)); }""")
+    pg.reload(); pg.wait_for_selector(".row"); pg.click(".row-main"); pg.wait_for_selector(".msg.bot")
+    check("draft from a closed app is recovered as interrupted", "half a repl" in last_bot().inner_text() and "closed" in last_bot().inner_text())
+    pg.screenshot(path="shots/4b-recovered.png")
 
     # new chat keeps the old one
     pg.click(".new")

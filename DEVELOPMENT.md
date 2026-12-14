@@ -6,7 +6,8 @@ DOMPurify (model output is untrusted and always sanitised). Light theme only (se
 
 ## Layout
     src/App.tsx              state, chat loop (runChat), model pulls, persistence wiring
-    src/components/          Sidebar, ModelPicker, Messages, Composer, Empty, Icons
+    src/components/          Sidebar, ModelPicker, Messages, Composer, CtxBar, Empty, Icons
+    src/lib/gen.ts           generation defaults (context size per model family, num_predict, continue prompt)
     src/lib/ollama.ts        Ollama HTTP client (NDJSON streaming), probe(), Origin handling
     src/lib/useOllama.ts     startup: attach / detect / start / wait state machine
     src/lib/store.ts         load/save state (Tauri commands; localStorage when run in a plain browser)
@@ -27,12 +28,16 @@ DOMPurify (model output is untrusted and always sanitised). Light theme only (se
   Ollama can never be broken by webview/plugin behaviour.
 - **Never start a second Ollama:** probe first; if the port is open, only wait/report; `start_ollama` re-checks the port.
 - **Only an Ollama Bench spawned is killed on exit** (process tree via taskkill). Pre-existing ones are never stored.
-- **Tokens are batched per animation frame**; conversations are saved on send/finish/delete/select, not per token.
+- **Tokens are batched per animation frame**; conversations are saved on send/finish/delete/select, not per token. The one exception is a draft of the streaming reply, written at most every 3 s (`DRAFT_MS`) so a closed app loses little.
+- **A reply is only "complete" if Ollama sent `done` and `done_reason` is not `length`.** Anything else is `interrupted`, `length` or `error` and offers Continue and/or Try again. Older saved messages without `status` are read via `statusOf`.
+- **Continue** appends a hidden user turn (`CONTINUE_PROMPT`) to the request only; the result is merged into the same message. Reasoning (`thinking`) is stored for display but never sent back.
+- **Context:** `num_ctx` is sent on every request (default by family in gen.ts, user override per model); changing it makes Ollama reload the model. `num_predict` is -1.
+- **Scroll pinning uses a ResizeObserver** on the message column because `.msg` uses `content-visibility: auto` and grows after first layout. Do not replace it with scrolling only in an effect.
 - State file: `%APPDATA%\app.bench.desktop\state.json`, written atomically (temp + rename).
 - Dev-only quirk: in plain-browser mode (`vite`) the app uses window.fetch and localStorage so it can be tested without Tauri.
 
 ## Testing
-UI: `npm run build && npx vite preview --port 4173 &` , `node mock/ollama-mock.mjs &`, `python3 mock/e2e.py` (25 checks).
+UI: `npm run build && npx vite preview --port 4173 &` , `node mock/ollama-mock.mjs &`, `python3 mock/e2e.py` (38 checks; restart the mock before each run).
 Mock strict mode `STRICT_ORIGIN=1` rejects non-local origins, reproducing the Windows 403.
 Rust: `cd src-tauri && cargo test --lib` (6 tests for the health check).
 Real app on Linux (used to reproduce/verify the Origin bug): build with `cargo build --features tauri/custom-protocol`,
@@ -57,10 +62,10 @@ They cannot delete branches, and they cannot commit binary files or very large f
 Always load them with tool_search before saying they are unavailable. Hidden folders (`.github`) must be committed
 explicitly; they are not picked up by manual web uploads.
 
-## Known limitations / bugs to address in Phase 1
-- `runChat` treats a stream that ends without a `done` chunk as a normal completion (bug). `done_reason` is ignored.
-- No `num_predict` / `num_ctx` control; the whole history is sent every time.
-- Reasoning ("thinking") output is discarded; a reply that is only thinking shows as empty.
-- A reply in progress is lost if the app is closed mid-stream (state is saved only on finish).
-- Real-Ollama behaviour of chat streaming through the plugin has not been verified on Windows yet.
+## Known limitations / bugs
+- Phase 1.1 is implemented but only verified against the mock (see CHANGELOG 0.1.2 "Not verified"). Real Ollama, the Tauri HTTP plugin's behaviour on a mid-stream cut, and Windows are untested.
+- The whole history is still sent every time; Ollama drops the oldest messages silently once `num_ctx` is full. Bench only warns.
+- The effective context size is not read back from Ollama.
+- Per-model defaults in `gen.ts` are guesses by name pattern.
+- `mock/` state persists between runs (the pull test adds a model): restart the mock before each `e2e.py` run.
 - `src-tauri/Cargo.lock` is not in the repository.
